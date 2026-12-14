@@ -1,9 +1,10 @@
--- Blox Fruits FPS Boost & Fix Lag Script
+-- Blox Fruits Ultra FPS Boost & Maximum Fix Lag Script
 -- By kudou
 
 local CoreGui = game:GetService("CoreGui")
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
 local Terrain = Workspace:FindFirstChildOfClass("Terrain")
 
 -- Xóa GUI cũ nếu đã chạy trước đó
@@ -17,7 +18,7 @@ ScreenGui.Name = "KudouFixLag"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.Parent = CoreGui
 
--- Khung giao diện ngang (Horizontal Bar)
+-- Khung giao diện ngang (Horizontal Bar) - Giữ nguyên thiết kế
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
 MainFrame.Size = UDim2.new(0, 440, 0, 95)
@@ -61,71 +62,135 @@ UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 UIListLayout.Padding = UDim.new(0, 10)
 UIListLayout.Parent = ButtonContainer
 
--- Hàm xử lý giảm lag theo mức độ
-local function ApplyFixLag(level)
-    -- Mức 25%: Tắt bóng đổ, giảm chất lượng nước và ánh sáng cơ bản
-    if level >= 25 then
-        Lighting.GlobalShadows = false
-        Lighting.FogEnd = 9e9
-        settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
-        if Terrain then
-            Terrain.WaterWaveSize = 0
-            Terrain.WaterWaveSpeed = 0
-            Terrain.WaterReflectance = 0
-            Terrain.WaterTransparency = 0
-        end
-    end
-
-    -- Mức 50%: Tắt toàn bộ hiệu ứng ánh sáng hậu kỳ (Blur, Bloom, SunRays...) & giảm vật liệu
-    if level >= 50 then
-        for _, v in ipairs(Lighting:GetChildren()) do
-            if v:IsA("PostEffect") or v:IsA("Atmosphere") or v:IsA("Sky") then
-                v:Destroy()
-            end
-        end
-        for _, v in ipairs(Workspace:GetDescendants()) do
+-- Hàm dọn dẹp 1 đối tượng siêu mạnh
+local function StripObject(v, level)
+    pcall(function()
+        if level >= 25 then
             if v:IsA("BasePart") then
-                v.Material = Enum.Material.SmoothPlastic
-                v.Reflectance = 0
                 v.CastShadow = false
             end
         end
-    end
 
-    -- Mức 75%: Xóa toàn bộ hiệu ứng hạt (Particle, Trail, Fire, Smoke, Sparkles)
-    if level >= 75 then
-        for _, v in ipairs(Workspace:GetDescendants()) do
-            if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Sparkles") then
-                v.Enabled = false
-            elseif v:IsA("Explosion") then
-                v.BlastPressure = 1
-                v.BlastRadius = 1
+        if level >= 50 then
+            if v:IsA("BasePart") then
+                v.Material = Enum.Material.SmoothPlastic
+                v.Reflectance = 0
+                if v:IsA("Part") or v:IsA("WedgePart") or v:IsA("CornerWedgePart") then
+                    v.TopSurface = Enum.SurfaceType.Smooth
+                    v.BottomSurface = Enum.SurfaceType.Smooth
+                    v.LeftSurface = Enum.SurfaceType.Smooth
+                    v.RightSurface = Enum.SurfaceType.Smooth
+                    v.FrontSurface = Enum.SurfaceType.Smooth
+                    v.BackSurface = Enum.SurfaceType.Smooth
+                end
+            elseif v:IsA("PostEffect") or v:IsA("Atmosphere") or v:IsA("Sky") or v:IsA("Clouds") then
+                v:Destroy()
             end
         end
-    end
 
-    -- Mức 100% (Tối đa): Xóa Decal, Texture, Mesh chi tiết, SurfaceAppearance và chặn hiệu ứng mới sinh ra
-    if level >= 100 then
-        for _, v in ipairs(Workspace:GetDescendants()) do
-            if v:IsA("Decal") or v:IsA("Texture") or v:IsA("SurfaceAppearance") then
+        if level >= 75 then
+            if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Beam") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Sparkles") then
+                v.Enabled = false
+                v:Destroy()
+            elseif v:IsA("Explosion") then
+                v.BlastPressure = 0
+                v.BlastRadius = 0
+                v.Visible = false
+            elseif v:IsA("PointLight") or v:IsA("SpotLight") or v:IsA("SurfaceLight") then
+                v.Enabled = false
+                v:Destroy()
+            end
+        end
+
+        if level >= 100 then
+            if v:IsA("Decal") or v:IsA("Texture") or v:IsA("SurfaceAppearance") or v:IsA("WrapLayer") or v:IsA("WrapTarget") then
                 v:Destroy()
             elseif v:IsA("SpecialMesh") then
                 v.TextureId = ""
             elseif v:IsA("MeshPart") then
                 v.TextureID = ""
+                v.RenderFidelity = Enum.RenderFidelity.Performance
+            elseif v:IsA("Clothing") or v:IsA("ShirtGraphic") then
+                v:Destroy()
+            elseif v:IsA("BillboardGui") or v:IsA("SurfaceGui") then
+                -- Giữ lại các UI quan trọng của nhân vật/NPC nếu cần, xóa hiệu ứng nổi nặng
+                if v.Name ~= "HealthBar" and v.Name ~= "NameTag" then
+                    v.Enabled = false
+                end
+            elseif v:IsA("Sound") and level >= 100 then
+                -- Không xóa âm thanh cốt lõi, chỉ giảm các âm thanh môi trường nặng
+                if v.Name:lower():find("ambience") or v.Name:lower():find("wind") or v.Name:lower():find("water") then
+                    v.Volume = 0
+                end
+            end
+        end
+    end)
+end
+
+-- Hàm xử lý giảm lag theo mức độ
+local function ApplyFixLag(level)
+    pcall(function()
+        if level >= 25 then
+            Lighting.GlobalShadows = false
+            Lighting.FogEnd = 9e9
+            Lighting.FogStart = 9e9
+            Lighting.Brightness = 1
+            if sethiddenproperty then
+                sethiddenproperty(Lighting, "Technology", Enum.Technology.Compatibility)
+            end
+            settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+            if Terrain then
+                Terrain.WaterWaveSize = 0
+                Terrain.WaterWaveSpeed = 0
+                Terrain.WaterReflectance = 0
+                Terrain.WaterTransparency = 1
+                Terrain.Decoration = false
             end
         end
 
-        -- Tự động dọn hiệu ứng chiêu thức khi đánh nhau / farm quái
+        if level >= 50 then
+            for _, v in ipairs(Lighting:GetChildren()) do
+                StripObject(v, level)
+            end
+        end
+
+        if level >= 100 then
+            if setfpscap then
+                setfpscap(240)
+            end
+        end
+    end)
+
+    -- Quét toàn bộ Workspace theo từng cụm nhỏ để không bị treo máy lúc mới bấm
+    task.spawn(function()
+        local descendants = Workspace:GetDescendants()
+        for i = 1, #descendants do
+            StripObject(descendants[i], level)
+            if i % 800 == 0 then
+                task.wait()
+            end
+        end
+    end)
+
+    -- Mức 75% & 100%: Tự động dọn liên tục các hiệu ứng/chiêu thức mới xuất hiện khi đánh nhau/farm
+    if level >= 75 then
         Workspace.DescendantAdded:Connect(function(v)
-            task.wait()
-            if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Sparkles") then
-                v.Enabled = false
-            elseif v:IsA("Decal") or v:IsA("Texture") then
-                v:Destroy()
-            elseif v:IsA("BasePart") then
-                v.Material = Enum.Material.SmoothPlastic
-                v.CastShadow = false
+            task.defer(function()
+                StripObject(v, level)
+            end)
+        end)
+
+        -- Vòng lặp quét định kỳ dọn rác hiệu ứng sót lại (mỗi 4 giây ở mức 100%, 8 giây ở mức 75%)
+        task.spawn(function()
+            local interval = (level >= 100) and 4 or 8
+            while task.wait(interval) do
+                for _, v in ipairs(Workspace:GetChildren()) do
+                    if v.Name == "Effects" or v.Name == "Debris" or v.Name == "Trash" then
+                        pcall(function()
+                            v:ClearAllChildren()
+                        end)
+                    end
+                end
             end
         end)
     end
@@ -134,7 +199,7 @@ local function ApplyFixLag(level)
     ScreenGui:Destroy()
 end
 
--- Danh sách các nút và màu sắc tương ứng
+-- Danh sách các nút và màu sắc tương ứng - Giữ nguyên
 local levels = {
     {Text = "25%", Val = 25, Color = Color3.fromRGB(46, 204, 113)},
     {Text = "50%", Val = 50, Color = Color3.fromRGB(241, 196, 15)},
