@@ -1,4 +1,4 @@
--- Blox Fruits FPS Boost & Fix Lag Script + Dynamic Island Bar
+-- Blox Fruits FPS Boost & Fix Lag Script + Interactive Dynamic Island
 -- By kudou
 
 local CoreGui = game:GetService("CoreGui")
@@ -23,17 +23,22 @@ ScreenGui.IgnoreGuiInset = true
 ScreenGui.Parent = CoreGui
 
 -- ==========================================
--- THANH DYNAMIC ISLAND (TRÊN GIỮA, CỐ ĐỊNH)
+-- DYNAMIC ISLAND (TRÊN GIỮA, CỐ ĐỊNH, CÓ TƯƠNG TÁC)
 -- ==========================================
+local ISLAND_BG_COLOR = Color3.fromRGB(12, 12, 16)
+local COMPACT_SIZE = UDim2.new(0, 128, 0, 32)
+local EXPANDED_SIZE = UDim2.new(0, 276, 0, 36)
+
 local IslandFrame = Instance.new("Frame")
 IslandFrame.Name = "DynamicIsland"
-IslandFrame.Size = UDim2.new(0, 310, 0, 34)
-IslandFrame.Position = UDim2.new(0.5, -155, 0, 10)
-IslandFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 13)
-IslandFrame.BackgroundTransparency = 0.08
+IslandFrame.Size = COMPACT_SIZE
+IslandFrame.Position = UDim2.new(0.5, -64, 0, 10)
+IslandFrame.BackgroundColor3 = ISLAND_BG_COLOR
+IslandFrame.BackgroundTransparency = 0.05
 IslandFrame.BorderSizePixel = 0
 IslandFrame.Active = false
 IslandFrame.Draggable = false
+IslandFrame.ClipsDescendants = true
 IslandFrame.ZIndex = 20
 IslandFrame.Parent = ScreenGui
 
@@ -47,79 +52,155 @@ IslandStroke.Thickness = 1.2
 IslandStroke.Transparency = 0.25
 IslandStroke.Parent = IslandFrame
 
-local IslandGradient = Instance.new("UIGradient")
-IslandGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 22, 30)),
-    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(10, 10, 14)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 22, 30))
-})
-IslandGradient.Parent = IslandFrame
+-- Nút/vùng tương tác trong suốt trên Dynamic Island (hỗ trợ cả nhấn nhanh lẫn giữ)
+local IslandButton = Instance.new("TextButton")
+IslandButton.Name = "IslandHitbox"
+IslandButton.Size = UDim2.new(1, 0, 1, 0)
+IslandButton.BackgroundTransparency = 1
+IslandButton.Text = ""
+IslandButton.AutoButtonColor = false
+IslandButton.ZIndex = 25
+IslandButton.Parent = IslandFrame
 
--- Vạch phân cách nhẹ ở giữa Dynamic Island
-local Divider = Instance.new("Frame")
-Divider.Name = "Divider"
-Divider.Size = UDim2.new(0, 1, 0, 14)
-Divider.Position = UDim2.new(0.5, 0, 0.5, -7)
-Divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-Divider.BackgroundTransparency = 0.78
-Divider.BorderSizePixel = 0
-Divider.ZIndex = 21
-Divider.Parent = IslandFrame
-
--- Nhãn Tên tài khoản (bên trái)
-local NameLabel = Instance.new("TextLabel")
-NameLabel.Name = "AccountName"
-NameLabel.Size = UDim2.new(0.5, -12, 1, 0)
-NameLabel.Position = UDim2.new(0, 8, 0, 0)
-NameLabel.BackgroundTransparency = 1
-NameLabel.Text = LocalPlayer and LocalPlayer.Name or "Player"
-NameLabel.TextColor3 = Color3.fromRGB(235, 242, 250)
-NameLabel.Font = Enum.Font.GothamSemibold
-NameLabel.TextSize = 12
-NameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-NameLabel.TextXAlignment = Enum.TextXAlignment.Center
-NameLabel.ZIndex = 21
-NameLabel.Parent = IslandFrame
-
--- Nhãn Thời gian Giờ:Phút (bên phải, bỏ giây)
+-- Chế độ thu gọn: Hiển thị thời gian liên tục đổi màu (luôn sáng và tách biệt với nền tối)
 local TimeLabel = Instance.new("TextLabel")
-TimeLabel.Name = "ExactTime"
-TimeLabel.Size = UDim2.new(0.5, -12, 1, 0)
-TimeLabel.Position = UDim2.new(0.5, 4, 0, 0)
+TimeLabel.Name = "TimeLabel"
+TimeLabel.Size = UDim2.new(1, -16, 1, 0)
+TimeLabel.Position = UDim2.new(0, 8, 0, 0)
 TimeLabel.BackgroundTransparency = 1
-TimeLabel.Text = "00:00"
-TimeLabel.TextColor3 = Color3.fromRGB(0, 215, 255)
+TimeLabel.Text = "00:00:00"
+TimeLabel.TextColor3 = Color3.fromRGB(0, 230, 255)
 TimeLabel.Font = Enum.Font.GothamBold
-TimeLabel.TextSize = 12
+TimeLabel.TextSize = 13
 TimeLabel.TextXAlignment = Enum.TextXAlignment.Center
-TimeLabel.ZIndex = 21
+TimeLabel.ZIndex = 22
 TimeLabel.Parent = IslandFrame
 
--- Lấy thời gian chuẩn định dạng HH:MM
+-- Chế độ mở rộng (khi nhấn hoặc giữ): Hiện tên acc + trạng thái Online
+local InfoContainer = Instance.new("Frame")
+InfoContainer.Name = "InfoContainer"
+InfoContainer.Size = UDim2.new(1, -24, 1, 0)
+InfoContainer.Position = UDim2.new(0, 12, 0, 0)
+InfoContainer.BackgroundTransparency = 1
+InfoContainer.Visible = false
+InfoContainer.ZIndex = 22
+InfoContainer.Parent = IslandFrame
+
+local AccNameLabel = Instance.new("TextLabel")
+AccNameLabel.Name = "AccNameLabel"
+AccNameLabel.Size = UDim2.new(0.68, -6, 1, 0)
+AccNameLabel.Position = UDim2.new(0, 0, 0, 0)
+AccNameLabel.BackgroundTransparency = 1
+AccNameLabel.Text = LocalPlayer and LocalPlayer.Name or "Player"
+AccNameLabel.TextColor3 = Color3.fromRGB(240, 246, 255)
+AccNameLabel.Font = Enum.Font.GothamBold
+AccNameLabel.TextSize = 12
+AccNameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+AccNameLabel.TextXAlignment = Enum.TextXAlignment.Left
+AccNameLabel.ZIndex = 23
+AccNameLabel.Parent = InfoContainer
+
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Name = "StatusLabel"
+StatusLabel.Size = UDim2.new(0.32, 0, 1, 0)
+StatusLabel.Position = UDim2.new(0.68, 0, 0, 0)
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Text = "Online"
+StatusLabel.TextColor3 = Color3.fromRGB(70, 245, 140)
+StatusLabel.Font = Enum.Font.GothamBold
+StatusLabel.TextSize = 12
+StatusLabel.TextXAlignment = Enum.TextXAlignment.Right
+StatusLabel.ZIndex = 23
+StatusLabel.Parent = InfoContainer
+
+-- Trạng thái mở/đóng của Dynamic Island
+local isExpanded = false
+local isHolding = false
+local expandToken = 0
+
+local function SetIslandExpanded(expanded)
+    if isExpanded == expanded then
+        return
+    end
+    isExpanded = expanded
+
+    local targetSize = expanded and EXPANDED_SIZE or COMPACT_SIZE
+    local targetWidth = expanded and 276 or 128
+    local targetPos = UDim2.new(0.5, -targetWidth / 2, 0, 10)
+
+    if expanded then
+        if LocalPlayer then
+            AccNameLabel.Text = LocalPlayer.Name
+        end
+        TimeLabel.Visible = false
+        InfoContainer.Visible = true
+    else
+        InfoContainer.Visible = false
+        TimeLabel.Visible = true
+    end
+
+    IslandFrame.Size = targetSize
+    IslandFrame.Position = targetPos
+end
+
+-- Nhấn: bật/tắt thông tin; Giữ: mở khi đang giữ và thu lại khi thả
+IslandButton.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        isHolding = true
+        expandToken += 1
+        local currentToken = expandToken
+        SetIslandExpanded(true)
+
+        task.delay(0.35, function()
+            if currentToken == expandToken and isHolding then
+                SetIslandExpanded(true)
+            end
+        end)
+    end
+end)
+
+IslandButton.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if isHolding then
+            isHolding = false
+            task.delay(0.8, function()
+                if not isHolding then
+                    SetIslandExpanded(false)
+                end
+            end)
+        end
+    end
+end)
+
+-- Lấy thời gian chuẩn định dạng HH:MM:SS
 local function GetExactTimeString()
     local ok, formatted = pcall(function()
-        return os.date("%H:%M", os.time())
+        return os.date("%H:%M:%S", os.time())
     end)
     if ok and formatted then
         return formatted
     end
     local dt = DateTime.now():ToLocalTime()
-    return string.format("%02d:%02d", dt.Hour, dt.Minute)
+    return string.format("%02d:%02d:%02d", dt.Hour, dt.Minute, dt.Second)
 end
 
-local lastMinute = ""
-RunService.Heartbeat:Connect(function()
+-- Đổi màu thời gian liên tục nhưng luôn giữ độ sáng cao (V >= 0.85, S >= 0.65) để không trùng nền tối
+local hue = 0
+RunService.RenderStepped:Connect(function(dt)
     if not ScreenGui or not ScreenGui.Parent then
         return
     end
-    if LocalPlayer and NameLabel.Text ~= LocalPlayer.Name then
-        NameLabel.Text = LocalPlayer.Name
+
+    if LocalPlayer and AccNameLabel.Text ~= LocalPlayer.Name then
+        AccNameLabel.Text = LocalPlayer.Name
     end
-    local nowStr = GetExactTimeString()
-    if nowStr ~= lastMinute then
-        lastMinute = nowStr
-        TimeLabel.Text = nowStr
-    end
+
+    TimeLabel.Text = GetExactTimeString()
+
+    hue = (hue + dt * 0.22) % 1
+    local dynamicColor = Color3.fromHSV(hue, 0.72, 0.98)
+    TimeLabel.TextColor3 = dynamicColor
+    IslandStroke.Color = dynamicColor
 end)
 
 -- ==========================================
@@ -237,10 +318,8 @@ local function ApplyFixLag(level)
         end)
     end
 
-    -- Chỉ xóa menu chọn mức giảm lag, giữ nguyên thanh Dynamic Island ở trên
-    if MainFrame then
-        MainFrame:Destroy()
-    end
+    -- Xóa hoàn toàn giao diện sau khi chọn
+    ScreenGui:Destroy()
 end
 
 -- Danh sách các nút và màu sắc tương ứng
