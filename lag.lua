@@ -1,5 +1,5 @@
 -- Blox Fruits FPS Boost & Fix Lag Script + Interactive Dynamic Island
--- By kudou
+-- By GBao
 
 local CoreGui = game:GetService("CoreGui")
 local Lighting = game:GetService("Lighting")
@@ -17,7 +17,7 @@ end
 
 -- Khởi tạo ScreenGui
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "KudouFixLag"
+ScreenGui.Name = "GIABAO"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
 ScreenGui.Parent = CoreGui
