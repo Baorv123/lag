@@ -318,8 +318,10 @@ local function ApplyFixLag(level)
         end)
     end
 
-    -- Xóa hoàn toàn giao diện sau khi chọn
-    ScreenGui:Destroy()
+    -- Chỉ xóa menu chọn mức giảm lag, giữ lại Dynamic Island
+    if MainFrame and MainFrame.Parent then
+        MainFrame:Destroy()
+    end
 end
 
 -- Danh sách các nút và màu sắc tương ứng
